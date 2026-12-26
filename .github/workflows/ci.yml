@@ -942,7 +942,7 @@ jobs:
     needs: [check-python-style, build-python-wheels, build-python-wheels-rocm, test-python-wheels]
 
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v5
       - name: Set up Python 3.12
