@@ -3,9 +3,20 @@
 set -e
 set -x
 
-pip install "cmake==3.24.*"
+if [ "$CIBW_ARCHS" == "riscv64" ]; then
+    pip install --upgrade pip
+    pip install "cmake>=4.1"
+else
+    pip install "cmake==3.24.*"
+fi
 
-if [ "$CIBW_ARCHS" == "aarch64" ]; then
+if [ "$CIBW_ARCHS" == "aarch64" ] || [ "$CIBW_ARCHS" == "riscv64" ]; then
+
+    if [ "$CIBW_ARCHS" == "aarch64" ]; then
+        OPENBLAS_TARGET=ARMV8
+    else
+        OPENBLAS_TARGET=RISCV64_GENERIC
+    fi
 
     OPENBLAS_VERSION=0.3.34
     curl -L -O https://github.com/OpenMathLib/OpenBLAS/releases/download/v${OPENBLAS_VERSION}/OpenBLAS-${OPENBLAS_VERSION}.tar.gz
@@ -13,7 +24,7 @@ if [ "$CIBW_ARCHS" == "aarch64" ]; then
     cd OpenBLAS-*
     # NUM_THREADS: maximum value for intra_threads
     # NUM_PARALLEL: maximum value for inter_threads
-    make -j$(nproc) TARGET=ARMV8 NO_SHARED=1 BUILD_SINGLE=1 NO_LAPACK=1 ONLY_CBLAS=1 USE_OPENMP=1
+    make -j$(nproc) TARGET=${OPENBLAS_TARGET} NO_SHARED=1 BUILD_SINGLE=1 NO_LAPACK=1 ONLY_CBLAS=1 USE_OPENMP=1
     make -j$(nproc) install NO_SHARED=1
     cd ..
     rm -r OpenBLAS-*
@@ -47,8 +58,8 @@ fi
 
 mkdir build-release && cd build-release
 
-if [ "$CIBW_ARCHS" == "aarch64" ]; then
-    cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_CLI=OFF -DWITH_MKL=OFF -DOPENMP_RUNTIME=COMP -DCMAKE_PREFIX_PATH="/opt/OpenBLAS" -DWITH_OPENBLAS=ON -DWITH_RUY=ON ..
+if [ "$CIBW_ARCHS" == "aarch64" ] || [ "$CIBW_ARCHS" == "riscv64" ]; then
+    cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DBUILD_CLI=OFF -DWITH_MKL=OFF -DOPENMP_RUNTIME=COMP -DCMAKE_PREFIX_PATH="/opt/OpenBLAS" -DWITH_OPENBLAS=ON -DWITH_RUY=ON ..
 else
     cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-msse4.1" -DBUILD_CLI=OFF -DWITH_DNNL=ON -DOPENMP_RUNTIME=COMP -DWITH_CUDA=ON -DWITH_CUDNN=OFF -DCUDA_DYNAMIC_LOADING=ON -DCMAKE_CUDA_FLAGS="-Xfatbin=-compress-all" -DCMAKE_CUDA_ARCHITECTURES="53-real;60-real;61-real;70-real;75-real;80-real;86;100-real;120-real" -DWITH_TENSOR_PARALLEL=ON ..
 fi
