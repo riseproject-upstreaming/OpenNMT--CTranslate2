@@ -3,7 +3,9 @@
 set -e
 set -x
 
-pip install "cmake==3.24.*"
+pip install --upgrade pip
+pip install "cmake>=4.1"
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
 
 if [ "$CIBW_ARCHS" == "aarch64" ]; then
 
