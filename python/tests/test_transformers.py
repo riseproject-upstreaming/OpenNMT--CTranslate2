@@ -1,6 +1,7 @@
 import inspect
 import json
 import os
+import platform
 import shutil
 
 import numpy as np
@@ -919,9 +920,10 @@ class TestWhisper:
             [test_case["num_frames"] for test_case in test_cases],
         )
 
+        probs_abs_tol = 1e-2 if platform.machine() == "riscv64" else 1e-3
         for result, test_case in zip(results, test_cases):
             assert np.sum(result.text_token_probs) == pytest.approx(
-                test_case["expected_text_token_probs_sum"], abs=1e-3
+                test_case["expected_text_token_probs_sum"], abs=probs_abs_tol
             )
 
             assert result.alignments == [

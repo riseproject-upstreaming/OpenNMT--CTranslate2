@@ -196,7 +196,7 @@ jobs:
         run: |
           TSAN_OPTIONS="ignore_noninstrumented_modules=1:halt_on_error=1" tests/ctranslate2_test tests/data
 
-  build-and-test-cpp-arm64:
+  build-and-test-cpp-arm64-and-riscv64:
     if: github.event.action != 'labeled' || github.event.label.name == 'full_ci'
     # macOS runners are scarce: on pull requests without the "full_ci" label the macOS job runs
     # on a cheap runner and skips every step.
@@ -210,6 +210,10 @@ jobs:
         include:
           - os: ubuntu-22.04-arm
             backend: openblas
+            openblas_target: ARMV8
+          - os: ubuntu-24.04-riscv
+            backend: openblas
+            openblas_target: RISCV64_GENERIC
           - os: macos-15
             backend: ruy
           - os: windows-11-arm
@@ -226,7 +230,7 @@ jobs:
           wget https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.34/OpenBLAS-0.3.34.tar.gz
           tar xzvf OpenBLAS-0.3.34.tar.gz
           cd OpenBLAS-0.3.34
-          make TARGET=ARMV8 NO_LAPACK=1 -j $(nproc)
+          make TARGET=${{ matrix.openblas_target }} NO_LAPACK=1 -j $(nproc)
           sudo make PREFIX=/usr/local install -j $(nproc)
           cd ..
           export OpenBLAS_HOME=/usr/local
@@ -495,6 +499,8 @@ jobs:
         include:
         - os: ubuntu-22.04-arm
           arch: aarch64
+        - os: ubuntu-24.04-riscv
+          arch: riscv64
         - os: macos-15
           arch: arm64
         - os: macos-15-intel
@@ -637,6 +643,10 @@ jobs:
             artifact_pattern: python-wheels-Linux-aarch64
             wheel_pattern: "*cp312*manylinux*_aarch64.whl"
 
+          - os: ubuntu-24.04-riscv
+            artifact_pattern: python-wheels-Linux-riscv64
+            wheel_pattern: "*cp312*manylinux*_riscv64.whl"
+
           - os: windows-2022
             artifact_pattern: python-wheels-Windows-auto64
             wheel_pattern: "*cp312*win*amd64.whl"
@@ -668,6 +678,15 @@ jobs:
 
       - uses: actions/checkout@v5
         if: env.SKIP_BUILD != 'true'
+
+      # Public PyPI lacks riscv64 wheels for numpy, pyyaml, sentencepiece, and torch
+      # (e.g. https://github.com/numpy/numpy/issues/26730); use the RISE index for riscv64.
+      - name: Configure RISE Python index (riscv64)
+        if: matrix.os == 'ubuntu-24.04-riscv'
+        shell: bash
+        run: |
+          echo "PIP_EXTRA_INDEX_URL=https://pypi.riseproject.dev/simple" >> "$GITHUB_ENV"
+          echo "PIP_PREFER_BINARY=true" >> "$GITHUB_ENV"
 
       - name: Prepare test environment
         if: env.SKIP_BUILD != 'true'
@@ -828,7 +847,7 @@ jobs:
       - build-and-test-cpp-x86_64
       - build-and-test-cpp-x86_64-address_sanitizer
       - build-and-test-cpp-x86_64-thread_sanitizer
-      - build-and-test-cpp-arm64
+      - build-and-test-cpp-arm64-and-riscv64
       - build-python-wheels
       - test-python-wheels
       - test-python314-native-finalizer
@@ -862,7 +881,7 @@ jobs:
       - build-and-test-cpp-x86_64
       - build-and-test-cpp-x86_64-address_sanitizer
       - build-and-test-cpp-x86_64-thread_sanitizer
-      - build-and-test-cpp-arm64
+      - build-and-test-cpp-arm64-and-riscv64
       - build-python-wheels
       - test-python-wheels
       - test-legacy-converters
